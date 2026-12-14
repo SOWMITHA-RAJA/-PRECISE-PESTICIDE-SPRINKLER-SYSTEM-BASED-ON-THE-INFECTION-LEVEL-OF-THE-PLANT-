@@ -1,0 +1,60 @@
+// Leaf Shield - one zone simulation
+// Potentiometer stands in for the camera + Edge Impulse model output
+
+#define PIN_POT        34
+#define PIN_RELAY      5
+#define PIN_LED_GREEN  18
+#define PIN_LED_RED    19
+
+#define HEALTHY   0
+#define MILD      1
+#define MODERATE  2
+#define SEVERE    3
+
+const unsigned long SPRAY_TIME[4] = {0, 2000, 5000, 10000};
+const unsigned long COOLDOWN_MS = 8000;
+unsigned long lastSprayEnd = 0;
+
+int readSeverity() {
+  int raw = analogRead(PIN_POT);
+  if (raw < 1024) return HEALTHY;
+  if (raw < 2048) return MILD;
+  if (raw < 3072) return MODERATE;
+  return SEVERE;
+}
+
+void sprayZone(int severity) {
+  digitalWrite(PIN_LED_GREEN, LOW);
+  digitalWrite(PIN_LED_RED, HIGH);
+  digitalWrite(PIN_RELAY, HIGH);
+  Serial.printf("SPRAYING for %lu ms\n", SPRAY_TIME[severity]);
+  delay(SPRAY_TIME[severity]);
+  digitalWrite(PIN_RELAY, LOW);
+  digitalWrite(PIN_LED_RED, LOW);
+  lastSprayEnd = millis();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_RELAY, OUTPUT);
+  pinMode(PIN_LED_GREEN, OUTPUT);
+  pinMode(PIN_LED_RED, OUTPUT);
+  digitalWrite(PIN_RELAY, LOW);
+  Serial.println("Leaf Shield zone 1 ready");
+}
+
+void loop() {
+  int severity = readSeverity();
+  const char* names[4] = {"Healthy", "Mild", "Moderate", "Severe"};
+  Serial.printf("Raw: %d | Level: %s\n", analogRead(PIN_POT), names[severity]);
+
+  if (severity == HEALTHY) {
+    digitalWrite(PIN_LED_GREEN, HIGH);
+    digitalWrite(PIN_LED_RED, LOW);
+    digitalWrite(PIN_RELAY, LOW);
+  } else if (millis() - lastSprayEnd > COOLDOWN_MS || lastSprayEnd == 0) {
+    sprayZone(severity);
+  }
+
+  delay(1000);
+}
